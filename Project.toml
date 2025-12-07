@@ -1,0 +1,13 @@
+name = "VoteviewProcess"
+uuid = "b823b63b-6abd-494f-bc47-9c803dc8b210"
+authors = ["Kwang-Seuk <kjeong@bhug.ac.kr> and contributors"]
+version = "1.0.0-DEV"
+
+[compat]
+julia = "1"
+
+[extras]
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[targets]
+test = ["Test"]
