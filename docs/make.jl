@@ -14,6 +14,8 @@ makedocs(;
     ),
     pages=[
         "Home" => "index.md",
+        "Workflow" => "workflow.md",
+        "Compatibility" => "compatibility.md",
     ],
 )
 

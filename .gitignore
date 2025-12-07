@@ -1,6 +1,15 @@
-*.jl.*.cov
+# Files to ignore
+Data/
+input_data.csv
+input_data_sample.csv
 *.jl.cov
 *.jl.mem
-/Manifest*.toml
-/docs/Manifest*.toml
-/docs/build/
+docs/build/
+docs/site/
+Manifest.toml
+
+# Logs and temporary files
+*.log
+run_sample.jl
+setup_deps*.jl
+verify_loader.jl
