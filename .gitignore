@@ -13,3 +13,4 @@ Manifest.toml
 run_sample.jl
 setup_deps*.jl
 verify_loader.jl
+script_data.jl
