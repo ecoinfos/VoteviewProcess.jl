@@ -23,6 +23,7 @@ module Pipeline
         start_congress::Int,
         end_congress::Int,
         strict_continuity::Bool=false,
+        active_only::Bool=true, # New argument
         category_col::String="party_code"
     )
         # 1. Load Data
@@ -32,7 +33,7 @@ module Pipeline
         member_votes = raw.member_votes 
         members = raw.members
 
-        println("Data loaded. Starting processing for Congress $start_congress to $end_congress...")
+        println("Data loaded. Starting processing for Congress $start_congress to $end_congress... (Active Only: $active_only)")
 
         # 2. Universe Construction (Filter Metadata)
         universe = filter(row -> row.congress >= start_congress && row.congress <= end_congress, metadata)
@@ -51,16 +52,19 @@ module Pipeline
         println("Filtered to $(nrow(relevant_votes)) individual vote records.")
 
         # 4. Member Analysis & Categories
-        # Use 'members' DataFrame to find category (e.g. party_code)
-        # Filter members for the relevant congresses.
-        members_filtered = filter(row -> row.congress >= start_congress && row.congress <= end_congress, members)
-        
-        if !hasproperty(members_filtered, Symbol(category_col))
+        # Determine the scope of members to consider
+        members_scope = if active_only
+            filter(row -> row.congress >= start_congress && row.congress <= end_congress, members)
+        else
+            members # Use all members if not active_only
+        end
+
+        if !hasproperty(members_scope, Symbol(category_col))
              error("Category column '$category_col' not found in HSall_members.csv")
         end
 
         # Resolve Category (e.g. party_code) per ICPSR
-        member_categories = combine(groupby(members_filtered, :icpsr), category_col => Ref => :cats)
+        member_categories = combine(groupby(members_scope, :icpsr), category_col => Ref => :cats)
         
 
         function get_mode(vals)
@@ -85,15 +89,23 @@ module Pipeline
         end
         
         member_categories.final_category = [get_mode(c) for c in member_categories.cats]
+        # Filter out members with no valid category (likely bad data rows)
         filter!(row -> !isnothing(row.final_category), member_categories)
         
-        # Target members = All unique ICPSRs in relevant_votes
-        member_ids = unique(relevant_votes.icpsr)
+        # Target members calculation
+        member_ids = if active_only
+            unique(relevant_votes.icpsr)
+        else
+            unique(members.icpsr) # All known members
+        end
         
-        # Filter member_categories to only include these ids
+        # Filter member_categories to only include the target members
         member_map = filter(row -> row.icpsr in member_ids, member_categories)
         
-        println("Found $(nrow(member_map)) unique members who voted in this period.")
+        # Sort by ICPSR for consistent ordering (optional but good for debugging)
+        sort!(member_map, :icpsr)
+        
+        println("Found $(nrow(member_map)) members in scope (active_only=$active_only).")
 
         # 5. Sequence Transformation
         member_sequences = Dict{Int, Vector{Char}}()
