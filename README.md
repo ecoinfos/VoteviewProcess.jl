@@ -7,60 +7,88 @@
 
 **VoteviewProcess.jl** is a Julia package designed to process legislative roll-call data from [Voteview.com](https://voteview.com) into a sequence format compatible with **BinarizeComp.jl**.
 
+It automates the transformation of raw CSV data into clean, aligned sequences of voting behavior, ensuring data integrity for downstream biological or social sequence analysis.
+
 ## Key Features
 
-* **Data Pipeline**: Automates the transformation of raw Voteview CSVs into clean sequence data.
-* **Integrity Checks**: Automatically verifies data quality, including sequence alignment, valid character sets, and sparsity analysis.
-* **Compatibility**: Certified to produce `SampleID`, `Categories`, and `Voteview_res` formats required by downstream biological sequence analysis tools.
+* **Automated Pipeline**: Converts raw Voteview CSVs into aligned sequence data.
+* **Integrity Checks**: Automatically verifies data quality (sequence alignment, valid characters, sparsity).
+* **Compatibility**: Produces `SampleID`, `Categories`, and `Voteview_res` formats certified for **BinarizeComp.jl**.
+* **Gap Detection**: accurately identifies and handles missing votes or non-membership periods.
 
 ## Installation
+
+This package is currently not registered in the General registry. You can install it directly from GitHub:
 
 ```julia
 using Pkg
 Pkg.add(url="[https://github.com/ecoinfos/VoteviewProcess.jl](https://github.com/ecoinfos/VoteviewProcess.jl)")
+```
 
-# Quick Start
-1. Prepare Data
-Download the following files from Voteview.com (House and Senate) and place them in your Data/ directory:
+## Quick Start
 
-HSall_members.csv
+### 1. Data Preparation
 
-HSall_rollcalls.csv
+First, download the raw data files from [Voteview.com](https://voteview.com/data) (Select "House" or "Senate" or both). You need the following four files placed in a `Data/` directory:
 
-HSall_votes.csv
+* `HSall_members.csv`
+* `HSall_rollcalls.csv`
+* `HSall_votes.csv`
+* `HSall_parties.csv`
 
-HSall_parties.csv
+### 2. Running the Pipeline
 
-2. Run the Pipeline
-Use generate_voteview_data to process the data for a specific Congress range.
+Use the `generate_voteview_data` function to process the data for a specific Congress range.
 
-Julia
-
+```julia
 using VoteviewProcess
+using DataFrames
 
 # Configuration
-data_path = "Data/"
-start_congress = 110
-end_congress = 113
+data_path = "Data/"      # Directory containing the CSV files
+start_congress = 110     # Starting Congress number
+end_congress = 113       # Ending Congress number
 
-# Generate Data
+# Execute Pipeline
 df = generate_voteview_data(
     data_path;
     start_congress = start_congress,
     end_congress = end_congress,
-    active_only = true,         # Filter for active members only
-    strict_continuity = false   # Set true to exclude members with gaps
+    active_only = true,         # true: Process only members active in this range
+    strict_continuity = false,  # false: Allow members with some gaps/absences
+    category_col = "party_code" # Column to use for categorization
 )
 
-# Output is a DataFrame with: SampleID, Categories, Voteview_res
-Data Integrity & Metrics
-The package performs rigorous checks during processing:
+# Output is a DataFrame containing:
+# - SampleID: The member's ICPSR code
+# - Categories: The member's party code (or specified category)
+# - Voteview_res: The sequence string of votes (0-9) and gaps (-)
+```
 
-Alignment: Ensures all output sequences have identical lengths corresponding to the total rollcalls.
+### 3. Output Format
 
-Sparsity: Calculates the percentage of missed votes (hyphens) for each member.
+The resulting `DataFrame` is ready for analysis or further processing:
 
-Continuity: Identifies members with full vs. partial participation.
+| SampleID | Categories | Voteview_res |
+| :--- | :--- | :--- |
+| `1001` | `100` | `161116-11...` |
+| `1002` | `200` | `111611111...` |
 
-License
-This project is licensed under the MIT License - see the LICENSE file for details.
+## Data Integrity & Metrics
+
+The pipeline automatically runs `analyze_integrity(df)` to ensure the quality of the generated data. It checks:
+
+1.  **Alignment**: Ensures every sequence string has the exact same length (matching the total rollcalls in the selected universe).
+2.  **Character Validity**: Checks that only valid voting codes (0-9) and gap markers (-) are present.
+3.  **Sparsity**: Reports the percentage of gaps (`-`) for each member.
+4.  **Continuity**: Summarizes how many members have full participation vs. partial participation.
+
+## Compatibility with BinarizeComp.jl
+
+The output of `VoteviewProcess.jl` is strictly tested to be compatible with `BinarizeComp.jl`.
+* Hyphens (`-`) are correctly interpreted as gaps.
+* No `missing` types are left in the sequence column.
+
+## License
+
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
