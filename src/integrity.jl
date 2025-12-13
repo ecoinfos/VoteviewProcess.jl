@@ -42,7 +42,8 @@ module Integrity
         # 2. Character Check
         # Valid cast codes in Voteview are usually digits 0-9. '- ' is our filler.
         # We also want to ensure no 'missing' values in the column itself (which should be strings).
-        invalid_chars_mask = occursin.(r"[^0-9\-]", df.Voteview_res)
+        # Allowed: 0-9, -, and now Y, N, A, M (if simplify_votes is used)
+        invalid_chars_mask = occursin.(r"[^0-9\-YNAM]", df.Voteview_res)
         if any(invalid_chars_mask)
             bad_rows = findall(invalid_chars_mask)
             println("INVALID CHARACTERS found in rows: $bad_rows")

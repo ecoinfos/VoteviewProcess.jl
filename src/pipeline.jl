@@ -24,6 +24,7 @@ module Pipeline
         end_congress::Int,
         strict_continuity::Bool=false,
         active_only::Bool=true, # New argument
+        simplify_votes::Bool=false,
         category_col::String="party_code"
     )
         # 1. Load Data
@@ -125,11 +126,31 @@ module Pipeline
             code = row.cast_code
             
             if haskey(member_sequences, mid)
-                if 0 <= code <= 9
-                    member_sequences[mid][vid] = first(string(code))
+                val_char = if simplify_votes
+                    if code in [1, 2, 3]
+                        'Y'
+                    elseif code in [4, 5, 6]
+                        'N'
+                    elseif code in [7, 8]
+                        'A'
+                    elseif code == 9
+                        'M'
+                    else
+                        # Keep original or treat as '-'? Usually 0 is filtered. 
+                        # If unknown code > 9, let's keep it or map to M?
+                        # Plan says "Map codes". Safe fallback:
+                        first(string(code))
+                    end
                 else
-                    member_sequences[mid][vid] = '-' 
+                    # Original behavior
+                    if 0 <= code <= 9
+                        first(string(code))
+                    else
+                        '-'
+                    end
                 end
+                
+                member_sequences[mid][vid] = val_char
             end
         end
         

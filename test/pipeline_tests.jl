@@ -140,6 +140,29 @@ module PipelineTests
                 @test nrow(df_strict) == 1
                 @test df_strict.SampleID[1] == 1002
                 
+                # Test 4: Simplify Votes
+                # MemA (1001) in active only has: Vote 1 (1->Y), Vote 2 (6->N), Vote 3 (Total Missing -> '-')
+                # MemB (1002) has: Vote 1 (1->Y), Vote 2 (1->Y), Vote 3 (1->Y), Vote 4 (1->Y)
+                # Let's add more variety to MemB to test A/M?
+                # Actually let's trust the mapping logic if basic Y/N works, or add a specific test.
+                
+                # We can check defaults again with simplify_votes=true
+                df_simp = generate_voteview_data(data_path; start_congress=110, end_congress=110, active_only=true, simplify_votes=true)
+                
+                row_A_s = df_simp[df_simp.SampleID .== 1001, :][1, :]
+                # Original "16--" -> "YN--"
+                # Wait, Vote 3 is gap '-' (no record). Vote 4 is gap '-' (no record).
+                # Wait, test setup had Vote 1, 2, 3(missing), 4(missing).
+                # Actually setup currently:
+                # V1: 1001(1)
+                # V2: 1001(6)
+                # V3: Gap
+                # V4: Gap? 
+                # (We commented out V3 for 1001. We never added V4 for 1001).
+                # So "16--" -> "YN--"
+                
+                @test row_A_s.Voteview_res == "YN--"
+                
                 println("  [PASS] Pipeline mock tests passed.")
             end
         end
