@@ -61,6 +61,26 @@ module PipelineTests
             df_explicit = generate_voteview_data(data_path; start_congress=110, end_congress=110, active_only=true)
             @test df_active == df_explicit
             
+            # Test 5: Strict Continuity
+            # There should be some members with gaps.
+            # strict_continuity=true should return a subset of df_active (or equal if everyone is perfect)
+            df_strict = generate_voteview_data(data_path; start_congress=110, end_congress=110, active_only=true, strict_continuity=true)
+            
+            @test nrow(df_strict) <= nrow(df_active)
+            
+            # Verify NO hyphens in strict result
+            for seq in df_strict.Voteview_res
+                @test !('-' in seq)
+            end
+            
+            # Check if we actually filtered someone out (usually yes)
+            if nrow(df_strict) < nrow(df_active)
+                dropped_count = nrow(df_active) - nrow(df_strict)
+                println("  [INFO] Strict continuity filtered out $dropped_count members.")
+            else
+                println("  [INFO] No members filtered by strict continuity (unexpected but possible).")
+            end
+            
             println("  [PASS] Pipeline tests completed successfully.")
         end
     end

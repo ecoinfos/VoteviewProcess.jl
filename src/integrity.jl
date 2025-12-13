@@ -23,6 +23,14 @@ module Integrity
         
         # 1. Alignment Check
         lengths = length.(df.Voteview_res)
+        if isempty(lengths)
+            println("[WARN] DataFrame is empty. Skipping integrity check.")
+            return Dict(
+                "length" => 0,
+                "avg_sparsity" => 0.0,
+                "full_participation_count" => 0
+            )
+        end
         unique_lengths = unique(lengths)
         
         if length(unique_lengths) > 1

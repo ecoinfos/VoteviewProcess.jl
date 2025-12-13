@@ -140,6 +140,11 @@ module Pipeline
             cat = string(row.final_category)
             seq = String(member_sequences[mid])
             
+            # Strict Continuity Check
+            if strict_continuity && ('-' in seq)
+                continue
+            end
+            
             push!(result_df, (mid, cat, seq))
         end
         
