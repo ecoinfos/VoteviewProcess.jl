@@ -57,8 +57,26 @@ module PipelineTests
         # Vote 3 (Make MemA have a missing record => '-')
         # push!(votes, (110, "House", 3, 1001, 9)) # REMOVED to create gap 
         
+        
         push!(votes, (110, "House", 3, 1002, 1))
         push!(votes, (110, "House", 3, 1004, 1))
+
+        # Vote 4: Explicit Cast Code 0 (Not a Member)
+        # Add metadata for Vote 4
+        push!(metadata, (110, "House", 4, "2007-01-04")) 
+        CSV.write(joinpath(dir, "HSall_rollcalls.csv"), metadata)
+        
+        # Helper: MemB (1002) is active (1)
+        # Helper: MemD (1004) is 0 (Not Member)
+        # Helper: MemE (1005) is ONLY 0 (should be excluded from active_only)
+        
+        push!(votes, (110, "House", 4, 1002, 1))
+        push!(votes, (110, "House", 4, 1004, 0)) # Should show as gap '-'
+        push!(votes, (110, "House", 4, 1005, 0)) # 1005 Only vote is 0
+
+        # Add 1005 to members
+        push!(members, (110, 1005, 100, "MemE"))
+        CSV.write(joinpath(dir, "HSall_members.csv"), members)
         
         CSV.write(joinpath(dir, "HSall_votes.csv"), votes)
         
@@ -75,43 +93,52 @@ module PipelineTests
                 println("Running Integration Tests on Mock Data at: $data_path")
 
                 # Test 1: Active Only (Default)
-                # Should find 1001, 1002, 1004. (1003 is in members but no votes in 110)
+                # Should find 1001, 1002, 1004. 
+                # 1003 is inactive (no votes).
+                # 1005 has only '0' vote -> Not Active -> Excluded.
                 df_active = generate_voteview_data(data_path; start_congress=110, end_congress=110, active_only=true)
                 
                 @test nrow(df_active) == 3
                 @test sort(df_active.SampleID) == [1001, 1002, 1004]
+                @test !(1005 in df_active.SampleID)
                 
-                # Check Sequences
-                # MemA (1001): Vote 1 (1), Vote 2 (6), Vote 3 (Missing -> '-') => "16-"
-                # MemB (1002): "111"
-                # MemD (1004): "111"
+                # Check Sequences (Now length 4)
+                # MemA (1001): 1, 6, -, - (Vote 4 missing) -> "16--"
+                # MemB (1002): 1, 1, 1, 1 -> "1111"
+                # MemD (1004): 1, 1, 1, 0 (Vote 4 is 0) -> "111-"
                 
                 row_A = df_active[df_active.SampleID .== 1001, :][1, :]
-                @test row_A.Voteview_res == "16-"
+                @test row_A.Voteview_res == "16--"
                 
                 row_B = df_active[df_active.SampleID .== 1002, :][1, :]
-                @test row_B.Voteview_res == "111"
+                @test row_B.Voteview_res == "1111"
+                
+                row_D = df_active[df_active.SampleID .== 1004, :][1, :]
+                @test row_D.Voteview_res == "111-"
 
                 # Test 2: Inactive / All Members
-                # Should include 1003 (in 110 but inactive) and 9999 (in 109)
+                # Should include 1003, 1005 (who has code 0).
+                # Should exclude 9999 (Congress 109, out of range).
                 df_all = generate_voteview_data(data_path; start_congress=110, end_congress=110, active_only=false)
                 
-                # Members in file: 1001, 1002, 1003, 1004, 9999. Total 5.
+                # Members total available: 1001, 1002, 1003, 1004, 1005, 9999.
+                # In Scope (Congress 110): 1001, 1002, 1003, 1004, 1005. (Total 5)
+                # Out of Scope: 9999.
                 @test nrow(df_all) == 5
-                @test 9999 in df_all.SampleID
-                @test 1003 in df_all.SampleID
+                @test 1005 in df_all.SampleID
+                @test !(9999 in df_all.SampleID)
                 
-                # Check Inactive Content
-                row_9999 = df_all[df_all.SampleID .== 9999, :][1, :]
-                @test row_9999.Voteview_res == "---"
+                # Check Inactive Content (1003 and 1005 should be ----)
+                row_1003 = df_all[df_all.SampleID .== 1003, :][1, :]
+                @test row_1003.Voteview_res == "----" 
                 
                 # Test 3: Strict Continuity
-                # Should filter out 1001 (has '-'), 1003 (all '-'), 9999 (all '-')
-                # Should keep 1002, 1004 (all '111')
+                # Should filter out 1001 ('16--'), 1003 ('----'), 9999 ('----'), 1004 ('111-'), 1005 ('---0'->'----')
+                # Should keep ONLY 1002 ('1111')
                 df_strict = generate_voteview_data(data_path; start_congress=110, end_congress=110, strict_continuity=true)
                 
-                @test nrow(df_strict) == 2
-                @test Set(df_strict.SampleID) == Set([1002, 1004])
+                @test nrow(df_strict) == 1
+                @test df_strict.SampleID[1] == 1002
                 
                 println("  [PASS] Pipeline mock tests passed.")
             end

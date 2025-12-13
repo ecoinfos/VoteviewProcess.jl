@@ -49,22 +49,27 @@ module Pipeline
             key_cols, 
             on = [:congress, :chamber, :rollnumber]
         )
-        println("Filtered to $(nrow(relevant_votes)) individual vote records.")
+        
+        # Filter out 'Not a member' (cast_code = 0) records immediately.
+        # This ensures:
+        # 1. They don't count towards 'active' status.
+        # 2. They remain as '-' (default initialization) in sequences.
+        filter!(row -> row.cast_code != 0, relevant_votes)
+        
+        println("Filtered to $(nrow(relevant_votes)) individual vote records (excluding cast_code 0).")
 
         # 4. Member Analysis & Categories
         # Determine the scope of members to consider
-        members_scope = if active_only
-            filter(row -> row.congress >= start_congress && row.congress <= end_congress, members)
-        else
-            members # Use all members if not active_only
-        end
+        # active_only=true: Only those with actual votes (>0) in relevant transactions.
+        # active_only=false: All members listed in the metadata for the selected congresses (even if no votes).
+        members_in_scope = filter(row -> row.congress >= start_congress && row.congress <= end_congress, members)
 
-        if !hasproperty(members_scope, Symbol(category_col))
+        if !hasproperty(members_in_scope, Symbol(category_col))
              error("Category column '$category_col' not found in HSall_members.csv")
         end
 
         # Resolve Category (e.g. party_code) per ICPSR
-        member_categories = combine(groupby(members_scope, :icpsr), category_col => Ref => :cats)
+        member_categories = combine(groupby(members_in_scope, :icpsr), category_col => Ref => :cats)
         
 
         function get_mode(vals)
@@ -96,7 +101,7 @@ module Pipeline
         member_ids = if active_only
             unique(relevant_votes.icpsr)
         else
-            unique(members.icpsr) # All known members
+            unique(members_in_scope.icpsr) # All members in selected congresses
         end
         
         # Filter member_categories to only include the target members
