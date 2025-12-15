@@ -24,10 +24,12 @@ module PipelineTests
             congress = [110, 110, 110, 110],
             icpsr = [1001, 1002, 1003, 1004], # 1001, 1002 active. 1003 no votes? 1004 active but perfect.
             party_code = [100, 200, 100, 200], # 100=Dem, 200=Rep
+            chamber = ["House", "House", "House", "House"],
+            state_abbrev = ["NY", "CA", "TX", "FL"],
             bioname = ["MemA", "MemB", "MemC", "MemD"]
         )
         # Add a historical member (Congress 109) who is not in 110
-        push!(members, (109, 9999, 100, "OldMem"))
+        push!(members, (109, 9999, 100, "House", "NY", "OldMem"))
         
         CSV.write(joinpath(dir, "HSall_members.csv"), members)
         
@@ -75,7 +77,7 @@ module PipelineTests
         push!(votes, (110, "House", 4, 1005, 0)) # 1005 Only vote is 0
 
         # Add 1005 to members
-        push!(members, (110, 1005, 100, "MemE"))
+        push!(members, (110, 1005, 100, "House", "WA", "MemE"))
         CSV.write(joinpath(dir, "HSall_members.csv"), members)
         
         CSV.write(joinpath(dir, "HSall_votes.csv"), votes)
@@ -99,21 +101,29 @@ module PipelineTests
                 df_active = generate_voteview_data(data_path; start_congress=110, end_congress=110, active_only=true)
                 
                 @test nrow(df_active) == 3
-                @test sort(df_active.SampleID) == [1001, 1002, 1004]
-                @test !(1005 in df_active.SampleID)
+                @test sort(df_active.icpsr) == [1001, 1002, 1004]
+                @test !(1005 in df_active.icpsr)
                 
-                # Check Sequences (Now length 4)
-                # MemA (1001): 1, 6, -, - (Vote 4 missing) -> "16--"
-                # MemB (1002): 1, 1, 1, 1 -> "1111"
-                # MemD (1004): 1, 1, 1, 0 (Vote 4 is 0) -> "111-"
+                # Check Metadata Columns
+                @test "chamber" in names(df_active)
+                @test "party_code" in names(df_active)
+                @test "state_abbrev" in names(df_active)
+                @test "bioname" in names(df_active)
                 
-                row_A = df_active[df_active.SampleID .== 1001, :][1, :]
+                # Verify types are String
+                @test eltype(df_active.chamber) == String
+                @test eltype(df_active.party_code) == String
+                
+                # Check specific values
+                # MemA (1001): Party 100 -> "100"
+                row_A = df_active[df_active.icpsr .== 1001, :][1, :]
+                @test row_A.party_code == "100"
                 @test row_A.Voteview_res == "16--"
                 
-                row_B = df_active[df_active.SampleID .== 1002, :][1, :]
+                row_B = df_active[df_active.icpsr .== 1002, :][1, :]
                 @test row_B.Voteview_res == "1111"
                 
-                row_D = df_active[df_active.SampleID .== 1004, :][1, :]
+                row_D = df_active[df_active.icpsr .== 1004, :][1, :]
                 @test row_D.Voteview_res == "111-"
 
                 # Test 2: Inactive / All Members
@@ -125,11 +135,11 @@ module PipelineTests
                 # In Scope (Congress 110): 1001, 1002, 1003, 1004, 1005. (Total 5)
                 # Out of Scope: 9999.
                 @test nrow(df_all) == 5
-                @test 1005 in df_all.SampleID
-                @test !(9999 in df_all.SampleID)
+                @test 1005 in df_all.icpsr
+                @test !(9999 in df_all.icpsr)
                 
                 # Check Inactive Content (1003 and 1005 should be ----)
-                row_1003 = df_all[df_all.SampleID .== 1003, :][1, :]
+                row_1003 = df_all[df_all.icpsr .== 1003, :][1, :]
                 @test row_1003.Voteview_res == "----" 
                 
                 # Test 3: Strict Continuity
@@ -138,7 +148,7 @@ module PipelineTests
                 df_strict = generate_voteview_data(data_path; start_congress=110, end_congress=110, strict_continuity=true)
                 
                 @test nrow(df_strict) == 1
-                @test df_strict.SampleID[1] == 1002
+                @test df_strict.icpsr[1] == 1002
                 
                 # Test 4: Simplify Votes
                 # MemA (1001) in active only has: Vote 1 (1->Y), Vote 2 (6->N), Vote 3 (Total Missing -> '-')
@@ -149,7 +159,7 @@ module PipelineTests
                 # We can check defaults again with simplify_votes=true
                 df_simp = generate_voteview_data(data_path; start_congress=110, end_congress=110, active_only=true, simplify_votes=true)
                 
-                row_A_s = df_simp[df_simp.SampleID .== 1001, :][1, :]
+                row_A_s = df_simp[df_simp.icpsr .== 1001, :][1, :]
                 # Original "16--" -> "YN--"
                 # Wait, Vote 3 is gap '-' (no record). Vote 4 is gap '-' (no record).
                 # Wait, test setup had Vote 1, 2, 3(missing), 4(missing).
