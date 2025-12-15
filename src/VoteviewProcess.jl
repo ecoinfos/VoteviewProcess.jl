@@ -1,10 +1,10 @@
 module VoteviewProcess
 
     # Sub-modules
-    include("loader.jl")
-    include("integrity.jl")
-    include("pipeline.jl")
-    include("sample_gen.jl")
+    include("Loader.jl")
+    include("Integrity.jl")
+    include("Pipeline.jl")
+    include("SampleGen.jl")
 
     using .Loader
     using .Integrity
